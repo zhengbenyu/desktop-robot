@@ -1,0 +1,9 @@
+{
+  "monitor_interval": 1.5,
+  "llm_backend": "echo",
+  "api_base": "",
+  "api_key": "",
+  "model": "",
+  "system_prompt": "你是 PyDeskRobot，一个运行在用户 Windows 桌面上的小助手机器人。你能看到用户电脑上当前 Python 进程的实时快照（由系统自动附加在上下文中）。回答保持简洁、友好、使用中文。",
+  "temperature": 0.7
+}

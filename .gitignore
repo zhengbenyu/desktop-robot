@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyc
+*.pyo
+
+# 运行时配置和状态（包含用户个人信息）
+config.py
+pet.json
+mode.json
+folders.json
+ui_state.json
+
+# 运行时目录
+inbox/
+outbox/
+
+# 临时生成的图片
+gpt_render_*.png
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 日志
+*.log
+logs/
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+desktop.ini

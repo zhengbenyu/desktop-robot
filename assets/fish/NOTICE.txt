@@ -1,0 +1,12 @@
+大肥鱼日常表情包 · 非商业二创整理
+来源：https://github.com/diwer/ai-biaoqingbao（stickers/512）
+
+署名与来源（README/NOTICE 原文摘录）：
+- 基础鲸鱼娘角色：上善无形（https://www.bilibili.com/opus/1231977657712771073）
+- DeepSeek女仆二次设计：ZipZipPipe（https://t.bilibili.com/1231980045693616162）
+- 本套表情：ming 使用 AI 辅助改绘、动作帧整理、配字与 GIF 合成
+- 两者公开声明采用 CC BY-NC-SA 4.0（非商业、署名、衍生同协议）
+  https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans
+
+本目录内的 PNG 为本地桌面宠物显示用途，从上述 GIF 逐帧抠白底生成，
+遵循同一 CC BY-NC-SA 4.0 协议，不用于任何商业用途。

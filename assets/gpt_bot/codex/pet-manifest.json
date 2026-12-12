@@ -1,0 +1,115 @@
+{
+  "clips": {
+    "idle": {
+      "frames": [
+        "idle/00.png",
+        "idle/01.png",
+        "idle/02.png",
+        "idle/03.png",
+        "idle/04.png",
+        "idle/05.png"
+      ],
+      "frameMs": 150,
+      "loop": true
+    },
+    "dragging": {
+      "frames": [
+        "dragging/00.png",
+        "dragging/01.png",
+        "dragging/02.png",
+        "dragging/03.png",
+        "dragging/04.png",
+        "dragging/05.png",
+        "dragging/06.png",
+        "dragging/07.png"
+      ],
+      "frameMs": 80,
+      "loop": true
+    },
+    "dragging_left": {
+      "frames": [
+        "dragging_left/00.png",
+        "dragging_left/01.png",
+        "dragging_left/02.png",
+        "dragging_left/03.png",
+        "dragging_left/04.png",
+        "dragging_left/05.png",
+        "dragging_left/06.png",
+        "dragging_left/07.png"
+      ],
+      "frameMs": 80,
+      "loop": true
+    },
+    "tail": {
+      "frames": [
+        "tail/00.png",
+        "tail/01.png",
+        "tail/02.png",
+        "tail/03.png"
+      ],
+      "frameMs": 115,
+      "loop": false
+    },
+    "dragging_release": {
+      "frames": [
+        "dragging_release/00.png",
+        "dragging_release/01.png",
+        "dragging_release/02.png",
+        "dragging_release/03.png",
+        "dragging_release/04.png"
+      ],
+      "frameMs": 100,
+      "loop": false
+    },
+    "error": {
+      "frames": [
+        "error/00.png",
+        "error/01.png",
+        "error/02.png",
+        "error/03.png",
+        "error/04.png",
+        "error/05.png",
+        "error/06.png",
+        "error/07.png"
+      ],
+      "frameMs": 115,
+      "loop": false
+    },
+    "waiting": {
+      "frames": [
+        "waiting/00.png",
+        "waiting/01.png",
+        "waiting/02.png",
+        "waiting/03.png",
+        "waiting/04.png",
+        "waiting/05.png"
+      ],
+      "frameMs": 145,
+      "loop": true
+    },
+    "thinking": {
+      "frames": [
+        "thinking/00.png",
+        "thinking/01.png",
+        "thinking/02.png",
+        "thinking/03.png",
+        "thinking/04.png",
+        "thinking/05.png"
+      ],
+      "frameMs": 120,
+      "loop": true
+    },
+    "success": {
+      "frames": [
+        "success/00.png",
+        "success/01.png",
+        "success/02.png",
+        "success/03.png",
+        "success/04.png",
+        "success/05.png"
+      ],
+      "frameMs": 120,
+      "loop": false
+    }
+  }
+}
