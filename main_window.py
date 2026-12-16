@@ -13,11 +13,12 @@ from PySide6.QtCore import QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog,
-    QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout, QGridLayout,
-    QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLayout, QLineEdit, QListWidget,
-    QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QSizePolicy,
-    QSplitter, QSystemTrayIcon, QTabWidget, QTextBrowser, QTreeWidget,
-    QTreeWidgetItem, QVBoxLayout, QWidget,
+    QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout, QFrame,
+    QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLayout,
+    QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
+    QPlainTextEdit, QPushButton, QSizePolicy, QSplitter, QSystemTrayIcon,
+    QTabWidget, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
+    QWidget,
 )
 
 from chat_engine import (
@@ -28,6 +29,7 @@ from claw_bridge import ClawBridge
 from config import AppConfig, APP_NAME, app_dir
 from event_log import EventLog
 from folder_tracker import FolderStore, RecentWatcher, _dkey, _wkey, _mkey
+from island_ui import ISLAND_QSS, QuotaPage, make_sidebar_icon
 from window_watcher import (
     AppsConfig, AppWindowWatcher, activate_window, find_installed_program,
     launch_program, list_visible_windows, list_claude_sessions,
@@ -37,6 +39,7 @@ from llm_worker import LlmWorker
 from mode_store import MODES, MODE_NAMES, ModeStore
 from monitor import ProcInfo, ProcessMonitor
 from pet_window import PetPrefs, PetWindow
+from quota_monitor import QuotaStore
 
 MAX_HISTORY_TURNS = 24  # 保留给大模型的最近对话轮数
 
@@ -578,6 +581,8 @@ class MainWindow(QMainWindow):
         self._app_windows: list[dict] = []
         self.event_log = EventLog(maxlen=300)
         self.monitor = ProcessMonitor(self.cfg.monitor_interval, self)
+        self.quota_store = QuotaStore(self)
+        self.quota_store.updated.connect(self._on_quota_updated)
         self._history: List[Tuple[str, str]] = []
         self._pending_user_text: Optional[str] = None
         self._busy = False
@@ -592,7 +597,7 @@ class MainWindow(QMainWindow):
         self.pet_prefs = PetPrefs()
         self.pet: Optional[PetWindow] = None
 
-        self.setStyleSheet(APP_QSS)
+        self.setStyleSheet(ISLAND_QSS)
         self._build_ui()
         self._build_tray()
         self._wire_monitor()
@@ -608,6 +613,7 @@ class MainWindow(QMainWindow):
         )
         self.monitor.start()
         self.initial_pids = {p.pid for p in self.monitor.snapshot()}
+        self.quota_store.start()
         self.recent_watcher.start()
         self.app_watcher.start()
         self._folder_timer = QTimer(self)
@@ -635,17 +641,61 @@ class MainWindow(QMainWindow):
         self.resize(1080, 680)
 
         central = QWidget(self)
-        lay = QHBoxLayout(central)
-        lay.setContentsMargins(8, 8, 8, 8)
-        splitter = QSplitter(Qt.Horizontal, central)
+        outer_lay = QHBoxLayout(central)
+        outer_lay.setContentsMargins(0, 0, 0, 0)
+        outer_lay.setSpacing(0)
+
+        # ---- 岛仔风格左侧导航栏 ----
+        sidebar = QFrame(central)
+        sidebar.setObjectName("islandSidebar")
+        sidebar.setFixedWidth(182)
+        sb_lay = QVBoxLayout(sidebar)
+        sb_lay.setContentsMargins(10, 12, 10, 12)
+        sb_lay.setSpacing(8)
+        sb_title = QLabel("控制台")
+        sb_title.setObjectName("islandSidebarTitle")
+        sb_lay.addWidget(sb_title)
+        self.nav_search = QLineEdit()
+        self.nav_search.setObjectName("islandSearch")
+        self.nav_search.setPlaceholderText("搜索功能…")
+        self.nav_search.setClearButtonEnabled(True)
+        self.nav_search.textChanged.connect(self._filter_nav)
+        sb_lay.addWidget(self.nav_search)
+
+        self.nav_list = QListWidget()
+        self.nav_list.setObjectName("islandNavList")
+        self.nav_list.setIconSize(QSize(22, 22))
+        self.nav_list.setSpacing(2)
+        for nav_id, label, color, glyph in (
+            ("tab:3", "AI 额度", "#16A34A", "额"),
+            ("tab:0", "进程监控", "#2563EB", "监"),
+            ("tab:1", "文件夹", "#EA580C", "夹"),
+            ("tab:2", "Claude 窗口", "#7C3AED", "窗"),
+            ("act:settings", "常规设置", "#6B7280", "设"),
+            ("act:pet", "桌面宠物", "#06B6D4", "宠"),
+        ):
+            ni = QListWidgetItem(make_sidebar_icon(color, glyph, 22), label)
+            ni.setData(Qt.UserRole, nav_id)
+            self.nav_list.addItem(ni)
+        self.nav_list.itemClicked.connect(self._on_nav_clicked)
+        sb_lay.addWidget(self.nav_list, 1)
+        outer_lay.addWidget(sidebar)
+
+        # ---- 右侧主工作区容器 ----
+        content_wrap = QWidget(central)
+        content_wrap.setObjectName("islandContentWrap")
+        lay = QHBoxLayout(content_wrap)
+        lay.setContentsMargins(10, 10, 10, 10)
+        splitter = QSplitter(Qt.Horizontal, content_wrap)
         self.splitter = splitter
         splitter.splitterMoved.connect(lambda *_: self._schedule_ui_save())
         lay.addWidget(splitter)
+        outer_lay.addWidget(content_wrap, 1)
         self.setCentralWidget(central)
 
         # ---- 左：聊天区 ----
         chat_panel = QWidget()
-        chat_panel.setMinimumWidth(240)
+        chat_panel.setMinimumWidth(200)
         v = QVBoxLayout(chat_panel)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(6)
@@ -675,6 +725,7 @@ class MainWindow(QMainWindow):
 
         chips_row = FlowLayout(spacing=6)
         for label, prompt in (
+            ("AI 额度", "查看 AI 额度"),
             ("进程列表", "现在有哪些 Python 进程？"),
             ("谁最占 CPU", "谁最占 CPU？"),
             ("谁最吃内存", "谁最吃内存？"),
@@ -760,10 +811,12 @@ class MainWindow(QMainWindow):
         rv.addWidget(event_group, 2)
 
         tabs = QTabWidget()
-        tabs.setMinimumWidth(240)
+        tabs.setMinimumWidth(200)
         tabs.addTab(right, "进程监控")
         tabs.addTab(self._build_folder_tab(), "文件夹")
         tabs.addTab(self._build_claude_tab(), "Claude 窗口")
+        self.quota_page = QuotaPage(self.quota_store, self)
+        tabs.addTab(self.quota_page, "AI 额度")
         self.tabs = tabs
         tabs.currentChanged.connect(self._on_tab_changed)
         splitter.addWidget(tabs)
@@ -989,15 +1042,56 @@ class MainWindow(QMainWindow):
         if n is None:
             n = self.tree.topLevelItemCount()
         state = "已暂停" if paused else f"每 {self.cfg.monitor_interval:g} 秒刷新"
+        quota_part = ""
+        if hasattr(self, "quota_store") and self.quota_store.codex.available and self.quota_store.codex.primary:
+            rem = self.quota_store.codex.primary.remaining_percent
+            quota_part = f" · Codex 剩余 {rem:.0f}%"
         self.statusBar().showMessage(
             f"共 {n} 个 Python 进程 · {state} · 模式：{MODE_NAMES[self.mode_store.mode]}"
-            f" · 引擎：{self.engine.name}")
+            f" · 引擎：{self.engine.name}{quota_part}")
+
+    def _on_quota_updated(self) -> None:
+        self._update_status()
+        if self.pet is not None:
+            self.pet._refresh_tooltip()
+            self.pet.update()
+
+    def _filter_nav(self) -> None:
+        kw = self.nav_search.text().strip().lower()
+        for i in range(self.nav_list.count()):
+            it = self.nav_list.item(i)
+            it.setHidden(bool(kw) and kw not in it.text().lower())
+
+    def _on_nav_clicked(self, item: QListWidgetItem) -> None:
+        nav_id = item.data(Qt.UserRole) or ""
+        if nav_id.startswith("tab:"):
+            idx = int(nav_id.split(":", 1)[1])
+            if 0 <= idx < self.tabs.count():
+                self.tabs.setCurrentIndex(idx)
+        elif nav_id == "act:settings":
+            self.open_settings()
+        elif nav_id == "act:pet":
+            self.toggle_pet()
+
+    def _sync_nav_selection(self, tab_idx: int) -> None:
+        if not hasattr(self, "nav_list"):
+            return
+        target = f"tab:{tab_idx}"
+        for i in range(self.nav_list.count()):
+            it = self.nav_list.item(i)
+            if it.data(Qt.UserRole) == target:
+                self.nav_list.setCurrentItem(it)
+                break
 
     # ---------------- 聊天 ----------------
 
     def local_intent(self, text: str) -> Optional[str]:
         """聊天里的本地意图：选表情 / 切模式。命中返回回复文本，未命中返回 None。"""
         low = text.lower()
+        # ---- AI 额度查询 ----
+        if re.search(r"(额度|余量|配额|quota)", low):
+            self.quota_store.refresh()
+            return "📊 AI 额度实时状态：\n" + "\n".join("· " + l for l in self.quota_store.summary_lines())
         # ---- 对话模式切换 ----
         if "模式" in text:
             if "autoclaw" in low:
@@ -1510,6 +1604,7 @@ class MainWindow(QMainWindow):
 
     def _on_tab_changed(self, idx: int) -> None:
         self._schedule_ui_save()
+        self._sync_nav_selection(idx)
         if idx == 2 and not self._history_loaded:
             self._history_loaded = True
             QTimer.singleShot(50, self._claude_refresh_history)
@@ -1908,6 +2003,7 @@ class MainWindow(QMainWindow):
         self._save_ui_state()
         if self._really_quit or self.tray is None:
             self.monitor.stop()
+            self.quota_store.stop()
             self.recent_watcher.stop()
             self.app_watcher.stop()
             if hasattr(self, "_folder_timer"):

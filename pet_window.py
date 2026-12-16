@@ -644,6 +644,7 @@ class PetWindow(QWidget):
         mode_menu.addAction("在主窗口中设置…", self.win.show_from_tray)
         menu.addSeparator()
         menu.addAction("打开主窗口", self.win.show_from_tray)
+        menu.addAction("查看 AI 额度", self._open_quota_page)
         menu.addAction("和它对话", lambda: self.set_chat_mode(True))
         menu.addSeparator()
         menu.addAction("隐藏宠物", lambda: self.win.set_pet_visible(False))
@@ -689,6 +690,11 @@ class PetWindow(QWidget):
         self._refresh_tooltip()
         self.update()
 
+    def _open_quota_page(self) -> None:
+        self.win.show_from_tray()
+        if hasattr(self.win, "tabs") and self.win.tabs.count() >= 4:
+            self.win.tabs.setCurrentIndex(3)
+
     def _refresh_tooltip(self) -> None:
         from mode_store import MODE_NAMES
         skin_name = {
@@ -699,9 +705,13 @@ class PetWindow(QWidget):
         }.get(self._resolved_skin, self._resolved_skin)
         mode_name = MODE_NAMES.get(self.win.mode_store.mode, "")
         pct = int(round(self._scale * 100))
+        quota_tip = ""
+        qs = getattr(self.win, "quota_store", None)
+        if qs is not None:
+            quota_tip = "\n" + "\n".join(qs.summary_lines())
         self.setToolTip(
             f"PyDeskRobot · {skin_name} ({pct}%)\n"
-            f"当前模式：{mode_name}\n"
+            f"当前模式：{mode_name}{quota_tip}\n"
             "单击：聊天面板 · 双击：主窗口 · 滚轮：缩放 · 右键：菜单"
         )
 
@@ -1200,6 +1210,34 @@ class PetWindow(QWidget):
         p.setPen(Qt.white)
         p.setFont(QFont("Microsoft YaHei", 8, QFont.Bold))
         p.drawText(QRectF(c.x() - 15, c.y() - 15, 30, 30), Qt.AlignCenter, self.mode_label())
+        # 岛仔风格迷你额度圆环（左上角，展示 Codex / 反重力剩余百分比）
+        self._paint_quota_rings(p, QPointF(CX - w / 2 + 16, GROUND - jump - h + 18))
+
+    def _paint_quota_rings(self, p: QPainter, origin: QPointF) -> None:
+        qs = getattr(self.win, "quota_store", None)
+        if qs is None or not qs.show_ring_on_pet:
+            return
+        badges = []
+        if qs.codex.available and qs.codex.primary:
+            badges.append((qs.codex.primary.remaining_percent, qs.codex.accent_color))
+        if qs.antigravity.available and qs.antigravity.primary:
+            badges.append((qs.antigravity.primary.remaining_percent, qs.antigravity.accent_color))
+        for idx, (rem, col_hex) in enumerate(badges[:2]):
+            c = QPointF(origin.x(), origin.y() + idx * 36)
+            r = 15.0
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(255, 255, 255, 235))
+            p.drawEllipse(c, r + 2, r + 2)
+            ring_rect = QRectF(c.x() - r + 2, c.y() - r + 2, (r - 2) * 2, (r - 2) * 2)
+            p.setPen(QPen(QColor("#E5E7EB"), 3.2, Qt.SolidLine, Qt.RoundCap))
+            p.setBrush(Qt.NoBrush)
+            p.drawArc(ring_rect, 0, 360 * 16)
+            fg = QColor("#EF4444") if rem <= 15 else (QColor("#F59E0B") if rem <= 30 else QColor(col_hex))
+            p.setPen(QPen(fg, 3.2, Qt.SolidLine, Qt.RoundCap))
+            p.drawArc(ring_rect, 90 * 16, int(-round(max(0.0, min(100.0, rem)) / 100.0 * 360.0 * 16)))
+            p.setPen(QColor("#111827"))
+            p.setFont(QFont("Microsoft YaHei UI", 7, QFont.Bold))
+            p.drawText(QRectF(c.x() - r, c.y() - r, r * 2, r * 2), Qt.AlignCenter, f"{int(round(rem))}")
 
     # ---------------- 绘制 ----------------
 
@@ -1320,6 +1358,7 @@ class PetWindow(QWidget):
         p.setBrush(bulb)
         p.drawEllipse(QPointF(0, -140), 6, 6)
         p.restore()
+        self._paint_quota_rings(p, QPointF(CX - 54, GROUND - jump - 118))
 
     def closeEvent(self, event) -> None:  # noqa: N802
         self._anim.stop()
